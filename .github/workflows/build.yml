@@ -88,11 +88,17 @@ jobs:
           L=usr/lib/arm-linux-gnueabihf
           P=pkgroot
           mkdir -p $P/DEBIAN $P/$L
-          REAL=$(readlink -f src/ff/libavcodec/libavcodec.so.61); REAL=$(basename "$REAL")
+          # same file name as Debian's real file (the build tree only has .so.61;
+          # the full name is made at install time from the library version)
+          V=src/ff/libavcodec/version
+          REAL=libavcodec.so.$(awk '/define LIBAVCODEC_VERSION_MAJOR/{print $3}' ${V}_major.h).$(awk '/define LIBAVCODEC_VERSION_MINOR/{print $3}' $V.h).$(awk '/define LIBAVCODEC_VERSION_MICRO/{print $3}' $V.h)
           echo "libavcodec real file: $REAL"
+          case "$REAL" in libavcodec.so.61.*.*) ;; *) echo "unexpected name"; exit 1;; esac
           cp -L src/ff/libavcodec/libavcodec.so.61 $P/$L/$REAL
           cp -a /stage/$L/librockchip_mpp.so* /stage/$L/librockchip_vpu.so* $P/$L/ 2>/dev/null || cp -a /stage/$L/librockchip_mpp.so* $P/$L/
           rm -f $P/$L/*.so   # no dev symlinks
+          arm-linux-gnueabihf-strip --strip-unneeded $P/$L/$REAL $P/$L/librockchip_*.so.0
+          ls -la $P/$L
           for s in preinst postrm; do sed "s/@REAL@/$REAL/g" pkg/$s > $P/DEBIAN/$s; chmod 755 $P/DEBIAN/$s; done
           cat > $P/DEBIAN/control <<EOF
           Package: tvbox-rk322x-kodi
