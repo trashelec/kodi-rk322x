@@ -1,0 +1,11 @@
+#!/bin/sh
+# tvbox-rk322x-kodi preinst: Debian's libavcodec file goes to ffmpeg-diverted/,
+# outside the library path, so ldconfig cannot point libavcodec.so.61 back at it.
+set -e
+L=/usr/lib/arm-linux-gnueabihf
+case "$1" in install|upgrade)
+	mkdir -p $L/ffmpeg-diverted
+	dpkg-divert --package tvbox-rk322x-kodi --add --rename \
+		--divert $L/ffmpeg-diverted/@REAL@ $L/@REAL@ ;;
+esac
+exit 0

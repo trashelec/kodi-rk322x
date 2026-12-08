@@ -1,0 +1,114 @@
+name: tvbox-rk322x-kodi (Debian libavcodec 7.1.6 + rkmpp, armhf)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+env:
+  FFVER: 7:7.1.6-0+deb13u1
+  MPP_REPO: https://github.com/rockchip-linux/mpp
+  MPP_COMMIT: 9b56348cc61393c84662e6d6dd78feae67773a36
+  KODIVER: 2:21.2+dfsg-4
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: dependencies (armhf cross)
+        run: |
+          dpkg --add-architecture armhf
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential dpkg-dev ccache nasm cmake git \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkgconf patch xz-utils ca-certificates \
+            libdrm-dev:armhf libdav1d-dev:armhf libvpx-dev:armhf libzvbi-dev:armhf zlib1g-dev:armhf
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: /root/.ccache
+          key: ccache-rk322x-kodi-${{ github.run_id }}
+          restore-keys: ccache-rk322x-kodi-
+
+      - name: libmpp (Rockchip userspace, unmodified)
+        run: |
+          export CCACHE_DIR=/root/.ccache
+          git init -q mpp && cd mpp
+          git fetch -q --depth 1 "$MPP_REPO" "$MPP_COMMIT" && git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+          cmake -S . -B b -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l \
+            -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/arm-linux-gnueabihf \
+            -DRKPLATFORM=ON -DHAVE_DRM=ON -DBUILD_TEST=OFF
+          cmake --build b -j"$(nproc)"
+          DESTDIR=/stage cmake --install b
+          ls -la /stage/usr/lib/arm-linux-gnueabihf/ /stage/usr/lib/arm-linux-gnueabihf/pkgconfig
+
+      - name: Debian ffmpeg source (unmodified)
+        run: |
+          printf 'Types: deb-src\nURIs: http://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main\n\nTypes: deb-src\nURIs: http://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main\n' > /etc/apt/sources.list.d/src.sources
+          apt-get update
+          mkdir -p src && cd src
+          apt-get source --download-only ffmpeg=${FFVER#*:}
+          dpkg-source -x ffmpeg_${FFVER#*:}.dsc ff
+
+      - name: configure + libavcodec (adds --enable-rkmpp)
+        run: |
+          export CCACHE_DIR=/root/.ccache
+          export PKG_CONFIG_SYSROOT_DIR=
+          export PKG_CONFIG_LIBDIR=/stage/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
+          sed -i 's#^prefix=.*#prefix=/stage/usr#' /stage/usr/lib/arm-linux-gnueabihf/pkgconfig/rockchip_mpp.pc
+          pkg-config --modversion rockchip_mpp dav1d libdrm vpx zvbi-0.2
+          cd src/ff
+          ./configure --prefix=/usr --libdir=/usr/lib/arm-linux-gnueabihf \
+            --extra-version=0+deb13u1+rkmpp --toolchain=hardened \
+            --enable-cross-compile --target-os=linux --arch=arm \
+            --cross-prefix=arm-linux-gnueabihf- --cc="ccache arm-linux-gnueabihf-gcc" \
+            --pkg-config=pkg-config \
+            --enable-gpl --enable-version3 --enable-shared --disable-static --disable-programs --disable-doc \
+            --disable-stripping --enable-libdrm --enable-rkmpp --enable-v4l2-m2m \
+            --enable-libdav1d --enable-libvpx --enable-libzvbi \
+            || { tail -40 ffbuild/config.log; exit 1; }
+          grep -E "CONFIG_RKMPP |CONFIG_H264_RKMPP_DECODER|CONFIG_HEVC_RKMPP_DECODER|CONFIG_LIBDRM " config.h
+          make -j"$(nproc)" libavcodec/libavcodec.so.61
+          ls -la libavcodec/libavcodec.so*
+          arm-linux-gnueabihf-readelf -d libavcodec/libavcodec.so.61 | grep -E "NEEDED|SONAME"
+
+      - name: package tvbox-rk322x-kodi
+        run: |
+          L=usr/lib/arm-linux-gnueabihf
+          P=pkgroot
+          mkdir -p $P/DEBIAN $P/$L
+          REAL=$(readlink -f src/ff/libavcodec/libavcodec.so.61); REAL=$(basename "$REAL")
+          echo "libavcodec real file: $REAL"
+          cp -L src/ff/libavcodec/libavcodec.so.61 $P/$L/$REAL
+          cp -a /stage/$L/librockchip_mpp.so* /stage/$L/librockchip_vpu.so* $P/$L/ 2>/dev/null || cp -a /stage/$L/librockchip_mpp.so* $P/$L/
+          rm -f $P/$L/*.so   # no dev symlinks
+          for s in preinst postrm; do sed "s/@REAL@/$REAL/g" pkg/$s > $P/DEBIAN/$s; chmod 755 $P/DEBIAN/$s; done
+          cat > $P/DEBIAN/control <<EOF
+          Package: tvbox-rk322x-kodi
+          Version: 7.1.6+rkmpp1
+          Architecture: armhf
+          Maintainer: tvbox-wrapfirst
+          Depends: kodi (= ${KODIVER}), libavcodec61 (= ${FFVER}), tvbox-rk322x-drivers
+          Section: video
+          Priority: optional
+          Description: Kodi on RK322x with hardware video decoding (Rockchip MPP)
+           Debian's libavcodec 7.1.6, unmodified source, built with --enable-rkmpp
+           (h264/hevc/vp8/vp9 decoders in DRM PRIME, used by Kodi's DRMPRIME decoder),
+           plus Rockchip's libmpp. Debian's libavcodec file is diverted, not replaced;
+           removing this package gives it back.
+          EOF
+          sed -i 's/^          //' $P/DEBIAN/control
+          dpkg-deb --root-owner-group -b $P tvbox-rk322x-kodi_7.1.6+rkmpp1_armhf.deb
+          dpkg-deb -c tvbox-rk322x-kodi_*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tvbox-rk322x-kodi
+          path: tvbox-rk322x-kodi_*.deb

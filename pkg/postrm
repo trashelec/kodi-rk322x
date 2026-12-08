@@ -1,0 +1,11 @@
+#!/bin/sh
+# tvbox-rk322x-kodi postrm: give Debian's libavcodec back
+set -e
+L=/usr/lib/arm-linux-gnueabihf
+case "$1" in remove|purge|abort-install|abort-upgrade)
+	dpkg-divert --package tvbox-rk322x-kodi --remove --rename \
+		--divert $L/ffmpeg-diverted/@REAL@ $L/@REAL@
+	rmdir $L/ffmpeg-diverted 2>/dev/null || true
+	ldconfig ;;
+esac
+exit 0
