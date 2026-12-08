@@ -1,16 +1,16 @@
 #!/bin/sh
-# tvbox-rk322x-kodi preinst
+# @PKG@ preinst
 #  - Debian's libavcodec file goes to ffmpeg-diverted/, outside the library path,
 #    so ldconfig cannot point libavcodec.so.61 back at it;
 #  - Estuary's Home.xml goes to Home.xml.debian; postinst writes Home.xml from it
 #    with the "from Debian" logo hidden.
 set -e
-L=/usr/lib/arm-linux-gnueabihf
+L=/usr/lib/@TRIPLET@
 H=/usr/share/kodi/addons/skin.estuary/xml/Home.xml
 case "$1" in install|upgrade)
 	mkdir -p $L/ffmpeg-diverted
-	dpkg-divert --package tvbox-rk322x-kodi --add --rename \
+	dpkg-divert --package @PKG@ --add --rename \
 		--divert $L/ffmpeg-diverted/@REAL@ $L/@REAL@
-	dpkg-divert --package tvbox-rk322x-kodi --add --rename --divert $H.debian $H ;;
+	dpkg-divert --package @PKG@ --add --rename --divert $H.debian $H ;;
 esac
 exit 0
