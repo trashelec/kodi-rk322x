@@ -97,10 +97,11 @@ jobs:
           rm -f $P/$L/*.so   # no dev symlinks
           arm-linux-gnueabihf-strip --strip-unneeded $P/$L/$REAL $P/$L/librockchip_*.so.0
           ls -la $P/$L
-          for s in preinst postrm; do sed "s/@REAL@/$REAL/g" pkg/$s > $P/DEBIAN/$s; chmod 755 $P/DEBIAN/$s; done
+          for s in preinst postinst postrm; do sed "s/@REAL@/$REAL/g" pkg/$s > $P/DEBIAN/$s; chmod 755 $P/DEBIAN/$s; done
+          install -D -m 0644 pkg/appliance.xml $P/usr/share/kodi/system/settings/appliance.xml
           cat > $P/DEBIAN/control <<EOF
           Package: tvbox-rk322x-kodi
-          Version: 7.1.6+rkmpp1
+          Version: 7.1.6+rkmpp2
           Architecture: armhf
           Maintainer: tvbox-wrapfirst
           Depends: kodi (= ${KODIVER}), libavcodec61 (= ${FFVER}), tvbox-rk322x-drivers
@@ -113,7 +114,7 @@ jobs:
            removing this package gives it back.
           EOF
           sed -i 's/^          //' $P/DEBIAN/control
-          dpkg-deb --root-owner-group -b $P tvbox-rk322x-kodi_7.1.6+rkmpp1_armhf.deb
+          dpkg-deb --root-owner-group -b $P tvbox-rk322x-kodi_7.1.6+rkmpp2_armhf.deb
           dpkg-deb -c tvbox-rk322x-kodi_*.deb
 
       - uses: actions/upload-artifact@v4

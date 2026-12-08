@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- tvbox-rk322x-kodi: defaults for this box (Kodi reads appliance.xml after its own
+     settings files). Users can still change all of them in the settings. -->
+<settings version="1">
+  <section id="player">
+    <category id="videoplayer">
+      <group id="3">
+        <!-- decode with FFmpeg's rkmpp decoders (DRM PRIME) -->
+        <setting id="videoplayer.useprimedecoder">
+          <default>true</default>
+        </setting>
+        <!-- 0 = direct to a display plane; the GLES path needs
+             EGL_EXT_image_dma_buf_import_modifiers, which libmali r7p0 lacks -->
+        <setting id="videoplayer.useprimerenderer">
+          <default>0</default>
+        </setting>
+      </group>
+    </category>
+  </section>
+  <section id="system">
+    <category id="audio">
+      <group id="1">
+        <!-- the first ALSA card is the analog output; sound goes to the TV -->
+        <setting id="audiooutput.audiodevice">
+          <default>ALSA:sysdefault:CARD=HDMI</default>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

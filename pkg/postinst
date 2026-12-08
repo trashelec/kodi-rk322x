@@ -1,0 +1,14 @@
+#!/bin/sh
+# tvbox-rk322x-kodi postinst: Estuary home screen without the "from Debian" logo,
+# made from Debian's own Home.xml (diverted to Home.xml.debian by preinst).
+set -e
+H=/usr/share/kodi/addons/skin.estuary/xml/Home.xml
+[ "$1" = configure ] || exit 0
+if [ -f $H.debian ]; then
+	sed '/<texture>from-debian-logo.png<\/texture>/i\			          <visible>false</visible>' \
+		$H.debian > $H
+	grep -q '<visible>false</visible>' $H || echo "tvbox-rk322x-kodi: from-debian logo not found in Home.xml (left as is)"
+fi
+ldconfig
+echo "tvbox-rk322x-kodi: hardware video (rkmpp) and HDMI audio are Kodi's defaults now."
+exit 0

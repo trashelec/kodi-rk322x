@@ -1,8 +1,11 @@
 #!/bin/sh
-# tvbox-rk322x-kodi postrm: give Debian's libavcodec back
+# tvbox-rk322x-kodi postrm: give Debian's libavcodec and Home.xml back
 set -e
 L=/usr/lib/arm-linux-gnueabihf
+H=/usr/share/kodi/addons/skin.estuary/xml/Home.xml
 case "$1" in remove|purge|abort-install|abort-upgrade)
+	rm -f $H
+	dpkg-divert --package tvbox-rk322x-kodi --remove --rename --divert $H.debian $H
 	dpkg-divert --package tvbox-rk322x-kodi --remove --rename \
 		--divert $L/ffmpeg-diverted/@REAL@ $L/@REAL@
 	rmdir $L/ffmpeg-diverted 2>/dev/null || true
