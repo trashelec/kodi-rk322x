@@ -56,10 +56,8 @@ jobs:
           mkdir -p src && cd src
           apt-get source --download-only ffmpeg=$FFVER
           dpkg-source -x ffmpeg_${FFVER#*:}.dsc ff
-          # build fix only: rkmppdec.c uses avctx->internal (AVCodecInternal) but
-          # upstream 7.1 no longer includes internal.h there (bit rot)
-          sed -i 's|^#include "decode.h"$|#include "decode.h"\n#include "internal.h"|' ff/libavcodec/rkmppdec.c
-          grep -n '#include "internal.h"' ff/libavcodec/rkmppdec.c
+          # build fixes only (see each patch header)
+          for p in "$GITHUB_WORKSPACE"/patches/*.patch; do echo "patch $p"; patch -p1 -d ff < "$p"; done
 
       - name: configure + libavcodec (adds --enable-rkmpp)
         run: |

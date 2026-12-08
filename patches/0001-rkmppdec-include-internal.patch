@@ -1,0 +1,13 @@
+rkmppdec.c uses avctx->internal->in_pkt (AVCodecInternal) but upstream 7.1
+no longer includes internal.h, which defines it (bit rot); build fix only.
+
+--- a/libavcodec/rkmppdec.c
++++ b/libavcodec/rkmppdec.c
+@@ -29,6 +29,7 @@
+ #include "avcodec.h"
+ #include "codec_internal.h"
+ #include "decode.h"
++#include "internal.h"
+ #include "hwconfig.h"
+ #include "refstruct.h"
+ #include "libavutil/buffer.h"
