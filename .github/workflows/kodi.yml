@@ -1,0 +1,38 @@
+name: kodi-bin (Debian Kodi 21.2 + kodi/patches, armhf native)
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "deb (full package) or check (compile only the patched files)"
+        default: deb
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-kodi-rk-armhf-${{ github.run_id }}
+          restore-keys: |
+            ccache-kodi-rk-armhf-
+      - name: armhf native? (mixed fleet; otherwise qemu)
+        run: |
+          if docker run --rm --platform linux/arm/v7 debian:trixie true; then echo native
+          else docker run --rm --privileged tonistiigi/binfmt --install arm; fi
+      - name: Build in the armhf container
+        run: |
+          docker run --rm --platform linux/arm/v7 -e MODO=${{ inputs.modo }} -v $PWD:/w debian:trixie sh /w/kodi/build.sh
+          sudo chown -R $(id -u) .ccache out || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kodi-bin-rk322x-armhf
+          path: out/*.deb
+          if-no-files-found: ignore
