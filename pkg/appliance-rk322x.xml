@@ -18,6 +18,17 @@
     </category>
   </section>
   <section id="system">
+    <category id="display">
+      <group id="1">
+        <!-- 1 = GUI drawn at 720p and scaled by the VOP; video keeps its own
+             plane at the full mode. The Mali-400 redraws the whole GUI on every
+             frame while subtitles show: at 1080p that held video at ~19 commits/s,
+             at 720p it is 60/s (needs kodi-bin with kodi/patches/0002) -->
+        <setting id="videoscreen.limitguisize">
+          <default>1</default>
+        </setting>
+      </group>
+    </category>
     <category id="audio">
       <group id="1">
         <!-- the first ALSA card is the analog output; sound goes to the TV -->
