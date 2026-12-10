@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - 'kodi/**'
+      - '.github/workflows/kodi.yml'
+      - '.github/workflows/pacote.yml'
 
 env:
   FFVER: 7:7.1.6-0+deb13u1

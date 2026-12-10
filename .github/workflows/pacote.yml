@@ -1,0 +1,50 @@
+name: tvbox-rk322x-kodibin (installable .deb)
+
+# Packs kodi.bin from the last good kodi.yml run as tvbox-rk322x-kodibin, on top
+# of Debian's kodi-bin (dpkg-divert of kodi.bin only).
+on:
+  workflow_dispatch:
+    inputs:
+      kodi_run:
+        description: "kodi.yml run id (empty: last successful deb build)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch kodi-bin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          R=${{ github.repository }}
+          K=${{ inputs.kodi_run }}
+          if [ -z "$K" ]; then
+            for id in $(gh run list -R $R --workflow kodi.yml --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
+              if gh run download $id -R $R -n kodi-bin-rk322x-armhf -D kodi 2>/dev/null; then K=$id; break; fi
+            done
+          else
+            gh run download $K -R $R -n kodi-bin-rk322x-armhf -D kodi
+          fi
+          ls -la kodi
+          echo "KODI_RUN=$K" >> $GITHUB_ENV
+          echo "DEB=$(ls kodi/kodi-bin_*_armhf.deb)" >> $GITHUB_ENV
+      - name: Package
+        env:
+          PKG: tvbox-rk322x-kodibin
+          TRIPLET: arm-linux-gnueabihf
+          ARCH: armhf
+          KODI_DEBIAN: "2:21.2+dfsg-4"
+          DEPENDS: tvbox-rk322x-kodi
+          DESC: "Kodi for the RK322x with the DRM PRIME and subtitle fixes"
+        run: sh kodi/pacote.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tvbox-rk322x-kodibin
+          path: out/*.deb
